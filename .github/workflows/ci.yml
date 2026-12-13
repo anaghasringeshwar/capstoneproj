@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            catalogue-worker/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build React app
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Check catalogue service
+        working-directory: catalogue-worker
+        run: npm ci && node --check server.js
+      - name: Check Django API and run backend tests
+        working-directory: backend
+        env:
+          DJANGO_SECRET_KEY: ci-not-a-production-secret
+          DJANGO_DEBUG: '1'
+        run: |
+          python -m pip install -r requirements.txt
+          python manage.py check
+          python manage.py test
+      - name: Build application containers
+        run: |
+          docker build -t readnext-api:ci ./backend
+          docker build -t readnext-catalogue:ci ./catalogue-worker
+          docker build --target production -t readnext-web:ci ./frontend
+
+  publish:
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Docker Hub credentials
+        id: dockerhub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Docker Hub secrets are not set; image publishing will be skipped."
+          fi
+      - name: Log in to Docker Hub
+        if: steps.dockerhub.outputs.ready == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Set image namespace
+        if: steps.dockerhub.outputs.ready == 'true'
+        id: image
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: echo "namespace=$(printf '%s' "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - name: Build and push Django API image
+        if: steps.dockerhub.outputs.ready == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: ${{ steps.image.outputs.namespace }}/readnext-api:${{ github.ref_name }}
+      - name: Build and push Node catalogue image
+        if: steps.dockerhub.outputs.ready == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./catalogue-worker
+          push: true
+          tags: ${{ steps.image.outputs.namespace }}/readnext-catalogue:${{ github.ref_name }}
+      - name: Build and push React web image
+        if: steps.dockerhub.outputs.ready == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          target: production
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL }}
+          tags: ${{ steps.image.outputs.namespace }}/readnext-web:${{ github.ref_name }}
+      - name: Trigger environment deployment hook
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+          DOCKERHUB_READY: ${{ steps.dockerhub.outputs.ready }}
+          DEV_API_DEPLOY_HOOK: ${{ secrets.DEV_API_DEPLOY_HOOK }}
+          DEV_CATALOGUE_DEPLOY_HOOK: ${{ secrets.DEV_CATALOGUE_DEPLOY_HOOK }}
+          PROD_API_DEPLOY_HOOK: ${{ secrets.PROD_API_DEPLOY_HOOK }}
+          PROD_CATALOGUE_DEPLOY_HOOK: ${{ secrets.PROD_CATALOGUE_DEPLOY_HOOK }}
+        run: |
+          if [ "$DOCKERHUB_READY" != "true" ]; then
+            echo "No API deployment triggered because Docker images were not published."
+          else
+            if [ "$BRANCH_NAME" = "dev" ]; then
+              API_HOOK="$DEV_API_DEPLOY_HOOK"
+              CATALOGUE_HOOK="$DEV_CATALOGUE_DEPLOY_HOOK"
+            else
+              API_HOOK="$PROD_API_DEPLOY_HOOK"
+              CATALOGUE_HOOK="$PROD_CATALOGUE_DEPLOY_HOOK"
+            fi
+            if [ -n "$API_HOOK" ]; then curl --fail --silent --show-error --request POST "$API_HOOK"; else echo "API deployment hook missing for $BRANCH_NAME"; fi
+            if [ -n "$CATALOGUE_HOOK" ]; then curl --fail --silent --show-error --request POST "$CATALOGUE_HOOK"; else echo "Catalogue deployment hook missing for $BRANCH_NAME"; fi
+          fi
