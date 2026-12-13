@@ -19,7 +19,7 @@ Add the GitHub repository variable `VITE_API_BASE_URL` for the Docker web image.
 
 Connect the GitHub repository to each Vercel project and set its Root Directory to `frontend`. Set the Production Branch to `main`. Branch pushes to `dev` should create Preview deployments; use a branch-specific preview domain or assign a stable domain in Vercel for a permanent development URL. The provided hash-style deployment URLs identify individual deployments and may change on a later push; confirm which Vercel project/domain is intended for production in Project Settings.
 
-Set `VITE_API_BASE_URL` separately in Vercel Preview and Production environments. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` only if browser-side Supabase features are added; the MVP API currently uses its server-side database connection.
+Set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` separately in Vercel Preview and Production. Preview uses development Supabase; Production uses production Supabase. Add localhost and both Vercel domains to Supabase Auth's allowed redirect URLs. The anon key is designed to be public; never put a Supabase service-role key in Vercel or frontend code.
 
 ## Supabase databases
 
@@ -33,7 +33,7 @@ On each push to `dev` or `main`, GitHub Actions publishes `readnext-api`, `readn
 
 For a low-traffic class demo, Render's free web services can run the images, but they sleep after 15 minutes without inbound traffic, may restart at any time, and share 750 free instance-hours per workspace each month. UptimeRobot's frequent checks can keep them awake and use that allowance. Paid always-on web services currently start at $7/month per service; four separate API and catalogue services for dev/prod would start around $28/month in compute before any other charges. Check the current pricing before choosing a plan. For a production-like demonstration, use paid always-on instances. Render automatically sets `PORT`; the API image runs migrations before Gunicorn starts.
 
-For each API Web Service, set its image to `docker.io/<your-dockerhub-username>/readnext-api:dev` or `:main`, enable automatic deploys only through the GitHub deploy hook, and configure `DATABASE_URL`, `REDIS_URL`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and `CATALOG_IMPORT_TOKEN`. For each catalogue Web Service, use `docker.io/<your-dockerhub-username>/readnext-catalogue:dev` or `:main`; set `API_IMPORT_URL` to that environment's API `/api/catalog/import/`, set the same `CATALOG_IMPORT_TOKEN`, and set `SYNC_ON_START=true`. Make Docker Hub repositories public or add a registry credential in Render. Configure the service health paths as `/api/health/` and `/health` respectively.
+For each API Web Service, set its image to `docker.io/<your-dockerhub-username>/readnext-api:dev` or `:main`, enable automatic deploys only through the GitHub deploy hook, and configure `DATABASE_URL`, `REDIS_URL`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CATALOG_IMPORT_TOKEN`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. For each catalogue Web Service, use `docker.io/<your-dockerhub-username>/readnext-catalogue:dev` or `:main`; set `API_IMPORT_URL` to that environment's API `/api/catalog/import/`, set the same `CATALOG_IMPORT_TOKEN`, and set `SYNC_ON_START=true`. Make Docker Hub repositories public or add a registry credential in Render. Configure the service health paths as `/api/health/` and `/health` respectively.
 
 ## Monitoring
 

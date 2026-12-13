@@ -7,8 +7,10 @@ from django.utils import timezone
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
-from .models import Book
-from .serializers import BookSerializer, PreferencesSerializer, ImportSerializer
+from .models import Book, ReaderPreference, ReaderShelfEntry
+from .serializers import BookSerializer, PreferencesSerializer, ImportSerializer, ReaderPreferenceSerializer, ShelfEntrySerializer
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import permission_classes
 
 @api_view(["GET"])
 def health(request):
@@ -81,3 +83,33 @@ def import_catalog(request):
         count += 1
     cache.clear()
     return Response({"imported": count})
+
+
+@api_view(["GET", "POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def shelf(request):
+    user_id = request.user.id
+    if request.method == "GET":
+        entries = ReaderShelfEntry.objects.filter(user_id=user_id).select_related("book")
+        return Response(ShelfEntrySerializer(entries, many=True).data)
+    if request.method == "POST":
+        serializer = ShelfEntrySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        entry, _ = ReaderShelfEntry.objects.get_or_create(user_id=user_id, book=serializer.validated_data["external_id"])
+        return Response(ShelfEntrySerializer(entry).data, status=status.HTTP_201_CREATED)
+    external_id = request.data.get("external_id", "")
+    deleted, _ = ReaderShelfEntry.objects.filter(user_id=user_id, book__external_id=external_id).delete()
+    return Response({"deleted": bool(deleted)})
+
+
+@api_view(["GET", "PUT"])
+@permission_classes([IsAuthenticated])
+def reader_preferences(request):
+    user_id = request.user.id
+    if request.method == "GET":
+        row = ReaderPreference.objects.filter(user_id=user_id).first()
+        return Response({"preferences": row.preferences if row else {}})
+    serializer = ReaderPreferenceSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    row, _ = ReaderPreference.objects.update_or_create(user_id=user_id, defaults={"preferences": serializer.validated_data["preferences"]})
+    return Response(ReaderPreferenceSerializer(row).data)

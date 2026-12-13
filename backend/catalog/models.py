@@ -20,3 +20,19 @@ class Book(models.Model):
 
     def __str__(self):
         return f"{self.title} — {self.author}"
+
+
+class ReaderShelfEntry(models.Model):
+    user_id = models.CharField(max_length=80, db_index=True)
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="shelf_entries")
+    saved_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-saved_at"]
+        constraints = [models.UniqueConstraint(fields=["user_id", "book"], name="unique_reader_shelf_book")]
+
+
+class ReaderPreference(models.Model):
+    user_id = models.CharField(max_length=80, unique=True)
+    preferences = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)

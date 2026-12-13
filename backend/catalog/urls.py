@@ -6,4 +6,6 @@ urlpatterns = [
     path("books/", views.books),
     path("recommendations/", views.recommendations),
     path("catalog/import/", views.import_catalog),
+    path("me/shelf/", views.shelf),
+    path("me/preferences/", views.reader_preferences),
 ]

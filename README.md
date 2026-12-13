@@ -23,7 +23,9 @@ Requirements: Docker Desktop with the WSL 2 engine enabled.
 4. The API is at <http://localhost:8000/api/health/> and the catalogue service at <http://localhost:8001/health>.
 5. The catalogue service imports a small sample shelf when it starts. You can trigger another import with `POST http://localhost:8001/sync`.
 
-The compose file uses a local PostgreSQL container for easy offline development. For the required hosted environments, create two Supabase projects and configure the development and production `DATABASE_URL` values separately. Never commit `.env` or production credentials.
+The compose file uses a local PostgreSQL container for easy offline development. Create two Supabase projects for development and production. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the browser, and matching server-side `SUPABASE_URL` and `SUPABASE_ANON_KEY` for Django token verification. Use the development project's values locally and in Vercel Preview; use the production project's values in Vercel Production. Configure the corresponding Supabase `DATABASE_URL` separately on each API host. Never commit `.env`, database passwords, or service-role keys. The anon/publishable key is intended for browser use; database access from Django uses the server-side database connection and the app's API verifies each reader through Supabase Auth.
+
+When enabling accounts, add `http://localhost:5173` and both Vercel site URLs under Supabase Authentication → URL Configuration → Redirect URLs. Email confirmation may be enabled; in that case new users confirm their email before signing in. Guest shelves remain local to the browser; signed-in shelves and reading preferences sync through the API.
 
 ## Branch and deployment flow
 
