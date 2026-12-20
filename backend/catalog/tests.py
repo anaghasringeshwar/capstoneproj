@@ -22,6 +22,19 @@ class RecommendationApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], "ok")
 
+    @patch.dict("os.environ", {"CATALOG_IMPORT_TOKEN": "test-import-token"})
+    def test_catalog_import_updates_existing_books(self):
+        self.client.credentials(HTTP_X_CATALOG_TOKEN="test-import-token")
+        response = self.client.post("/api/catalog/import/", {"books": [{
+            "external_id": "cozy-match", "title": "Updated cozy title", "author": "A. Reader",
+            "description": "Updated from the catalogue", "page_count": 220,
+            "mood_tags": ["cozy"], "pacing": "steady", "length_bucket": "short",
+            "theme_tags": ["friendship"], "content_notes": [],
+        }]}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["imported"], 1)
+        self.assertEqual(Book.objects.get(external_id="cozy-match").title, "Updated cozy title")
+
     def test_account_shelf_requires_sign_in(self):
         response = self.client.get("/api/me/shelf/")
         self.assertEqual(response.status_code, 401)

@@ -30,7 +30,8 @@ app.listen(port, '0.0.0.0', () => {
       for (let attempt = 1; attempt <= 6; attempt += 1) {
         try {
           const response = await fetch(`http://localhost:${port}/sync`, { method: 'POST' });
-          if (!response.ok) throw new Error(`sync returned ${response.status}`);
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(`sync returned ${response.status}: ${JSON.stringify(body)}`);
           console.log('Sample catalogue loaded');
           return;
         } catch (error) {

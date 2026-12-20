@@ -27,13 +27,21 @@ Create separate Supabase projects for development and production. In each projec
 
 The local Docker Compose setup uses a disposable PostgreSQL container by default. For local integration against Supabase, replace `DATABASE_URL` in an ignored `.env` file with the development project's connection string.
 
-## Docker Hub and API host
+## Render API and catalogue deployment
 
-On each push to `dev` or `main`, GitHub Actions publishes `readnext-api`, `readnext-catalogue`, and `readnext-web` tagged with the branch name. **Recommended beginner-friendly API host: Render.** It can run prebuilt Docker Hub images and supports secret deploy-hook URLs, matching this repository's publish-then-deploy workflow. Set up one Django Web Service and one catalogue Web Service for each environment. Point them to the `dev` image tags in development and the `main` tags in production. Add each service's deploy hook as the matching GitHub Actions secret above. The React Vercel site is deployed by Vercel's Git integration, independently of the API container host.
+`render.yaml` defines four Docker Web Services and two Redis-compatible Key Value instances. The `dev` API and catalogue services track `dev`; the production pair track `main`. Render builds each service from its Dockerfile in this repository and deploys after GitHub checks pass. Vercel continues deploying the React frontend independently.
 
-For a low-traffic class demo, Render's free web services can run the images, but they sleep after 15 minutes without inbound traffic, may restart at any time, and share 750 free instance-hours per workspace each month. UptimeRobot's frequent checks can keep them awake and use that allowance. Paid always-on web services currently start at $7/month per service; four separate API and catalogue services for dev/prod would start around $28/month in compute before any other charges. Check the current pricing before choosing a plan. For a production-like demonstration, use paid always-on instances. Render automatically sets `PORT`; the API image runs migrations before Gunicorn starts.
+Free Render services are intended for testing and demos, can sleep after inactivity, and have service limits. The Blueprint uses free plans so setup does not intentionally add paid compute; verify current workspace limits and pricing in Render before deployment. Render automatically sets `PORT`; the API image runs migrations before Gunicorn starts.
 
-For each API Web Service, set its image to `docker.io/<your-dockerhub-username>/readnext-api:dev` or `:main`, enable automatic deploys only through the GitHub deploy hook, and configure `DATABASE_URL`, `REDIS_URL`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CATALOG_IMPORT_TOKEN`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`. For each catalogue Web Service, use `docker.io/<your-dockerhub-username>/readnext-catalogue:dev` or `:main`; set `API_IMPORT_URL` to that environment's API `/api/catalog/import/`, set the same `CATALOG_IMPORT_TOKEN`, and set `SYNC_ON_START=true`. Make Docker Hub repositories public or add a registry credential in Render. Configure the service health paths as `/api/health/` and `/health` respectively.
+In Render, create a Blueprint from the GitHub repository and select `render.yaml`. Set the secret prompts separately for dev and prod:
+
+- API `DATABASE_URL`: use that environment's Supabase **Session pooler** URI with SSL enabled. Encode special characters in the database password before inserting it.
+- API `SUPABASE_ANON_KEY`: use the matching project's publishable/anon key (the dev project for dev, production project for prod).
+- API and catalogue `CATALOG_IMPORT_TOKEN`: use one matching random token per environment; enter the same token in that environment's API and catalogue services.
+- API `GOOGLE_BOOKS_API_KEY`: optional; enter the restricted Books API key if live candidate search is wanted.
+- The Blueprint generates a different `DJANGO_SECRET_KEY` per API and connects each API to its environment's Render Key Value instance.
+
+If Render chooses a different `onrender.com` subdomain, update the corresponding API `DJANGO_ALLOWED_HOSTS` and catalogue `API_IMPORT_URL` values in Render. After deployment, copy each API URL into the matching Vercel environment's `VITE_API_BASE_URL` with `/api` at the end. Update `CORS_ALLOWED_ORIGINS` with the exact frontend origin for that environment. Health paths are `/api/health/` and `/health`.
 
 ## Monitoring
 
@@ -41,9 +49,8 @@ Add UptimeRobot checks for the stable public frontend URL and the API `/api/heal
 
 ## First deployment checklist
 
-1. Confirm Vercel's production project, development preview domain, and `frontend` root directory.
-2. Create two Supabase projects and apply the Django migration to each via the first API startup.
-3. Choose a Docker host for the API and Node service; configure two environments and deployment hooks.
-4. Add Docker Hub and deploy hook secrets in GitHub; configure Vercel environment variables.
-5. Push a change to `dev`, confirm CI, Docker Hub tags, Vercel preview, API deployment, and monitoring.
-6. Promote with a reviewed pull request to `main`, then verify the production frontend and API before submitting the links and SRS.
+1. Resolve any Render workspace billing suspension before creating services; do not enter credentials in the repository.
+2. Create/sync the Render Blueprint from `render.yaml` and enter the separate Supabase connection values and import tokens in Render.
+3. Set dev/prod `VITE_API_BASE_URL` and Supabase frontend values in the matching Vercel environments.
+4. Push a change to `dev`; confirm GitHub CI, Render API/catalogue health, Vercel preview, sample catalogue import, sign-in, and recommendations.
+5. Promote with a reviewed pull request to `main` and verify the production frontend/API and monitoring before submitting final URLs.

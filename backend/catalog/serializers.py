@@ -1,10 +1,13 @@
 from rest_framework import serializers
-from .models import Book, ReaderPreference, ReaderShelfEntry
+from .models import Book, BookComment, ReaderPreference, ReaderProfile, ReaderShelfEntry
 
 class BookSerializer(serializers.ModelSerializer):
     class Meta:
         model = Book
         fields = ["id", "external_id", "title", "author", "description", "cover_url", "page_count", "mood_tags", "pacing", "length_bucket", "theme_tags", "content_notes"]
+        # Catalogue imports are upserts: an existing external_id should be updated,
+        # not rejected by ModelSerializer's automatic UniqueValidator.
+        extra_kwargs = {"external_id": {"validators": []}}
 
 class PreferencesSerializer(serializers.Serializer):
     mood = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
@@ -39,3 +42,29 @@ class ReaderPreferenceSerializer(serializers.ModelSerializer):
         model = ReaderPreference
         fields = ["preferences", "updated_at"]
         read_only_fields = ["updated_at"]
+
+
+class ReaderProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReaderProfile
+        fields = ["username", "display_name", "age_range", "gender", "region", "favorite_themes", "avoid_topics", "updated_at"]
+        read_only_fields = ["updated_at"]
+
+    def validate_username(self, value):
+        value = value.strip().lower().lstrip("@").replace(" ", "")
+        if not value or len(value) > 24 or not value.replace("_", "").replace(".", "").isalnum():
+            raise serializers.ValidationError("Use 1–24 letters, numbers, dots, or underscores.")
+        request = self.context.get("request")
+        current_user = getattr(getattr(request, "user", None), "id", None)
+        if ReaderProfile.objects.filter(username__iexact=value).exclude(user_id=current_user).exists():
+            raise serializers.ValidationError("That username is already taken.")
+        return value
+
+
+class BookCommentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BookComment
+        fields = ["id", "username", "body", "created_at"]
+        read_only_fields = fields
+
+
