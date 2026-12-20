@@ -107,11 +107,12 @@ The random wheel is separate from the preference matcher. It requests a set of b
 ### Deployment status recorded for this submission
 
 - GitHub repository: `https://github.com/anaghasringeshwar/capstoneproj`.
-- The latest Vercel `dev` preview observed during setup is `https://capstoneproj-4jedp8xgp-anagha-62b4.vercel.app/`.
-- The current `main` production deployment observed during setup is `https://capstoneproj-oy8z23k7w-anagha-62b4.vercel.app/`; it is an older landing-page deployment and may not include the latest app features.
-- A development Supabase project has been created separately from the production project. Hosted API credentials and OAuth/email URL behavior must be checked per environment.
+- Vercel frontend deployments exist, but confirm the active Preview and Production URLs and frontend build status before submission.
+
+- A separate development Supabase project has been created alongside production. Hosted API credentials and Auth URL configuration must be checked per environment.
 - Local Docker Compose was observed with the API healthy and frontend started after fixing an environment-file line break. Local Docker uses its own PostgreSQL service unless `DATABASE_URL` is intentionally configured to Supabase.
-- Docker Hub publishing, hosted API/catalogue deployment, and UptimeRobot checks still require the corresponding account secrets, host URLs, and monitor configuration. Do not describe these as complete until verified in their dashboards.
+- Railway Free was selected as the no-card hosting option. The API/catalogue/Redis layout is documented, but no Railway services have been created yet. A local commit contains the application changes; GitHub push authentication failed, so that commit is not yet on the remote repository.
+- Docker Hub publishing and UptimeRobot checks still require setup and verification. Do not describe these as complete until verified in their dashboards.
 
 ## 11. Out of scope / known limitations
 
@@ -125,7 +126,9 @@ The random wheel is separate from the preference matcher. It requests a set of b
 ## 12. Submission references
 
 - Source repository: `https://github.com/anaghasringeshwar/capstoneproj`
-- Latest observed dev preview: `https://capstoneproj-4jedp8xgp-anagha-62b4.vercel.app/`
-- Observed main production URL (older deployment): `https://capstoneproj-oy8z23k7w-anagha-62b4.vercel.app/`
+- Development URL: pending confirmation after the latest frontend code is pushed and Vercel redeploys.
+- Production URL: verify the current deployment in Vercel before submission.
 - Trainer’s submission form: `https://forms.gle/NCNrWNaBC26Xzsbs9`
+
+
 
